@@ -1,0 +1,182 @@
+{
+  "name": "Sprint Velocity & Bottleneck Summarizer",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3b70cba7-3183-4bce-91ba-dad9f9092820",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": true,
+        "options": {
+          "jql": "project = \"CONA\" AND status != \"Done\""
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "88249dba-cd37-420d-9e82-ae8f098dfaf4",
+      "name": "Get many issues",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "7K0WS5lW6yv343rP",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let formattedTickets = \"Here is the data for our current active sprint:\\n\\n\";\n\nconst issues = $input.all();\n\nif (issues.length === 0) {\n  return [{ json: { sprint_data: \"No active tickets found. Sprint is empty or complete!\" } }];\n}\n\nfor (let item of issues) {\n  // Extract key fields safely\n  let key = item.json.key || \"Unknown Key\";\n  let summary = item.json.fields?.summary || \"No Summary Provided\";\n  let status = item.json.fields?.status?.name || \"Unknown Status\";\n  let assignee = item.json.fields?.assignee?.displayName || \"Unassigned\";\n  \n  // Format them for the AI\n  formattedTickets += `Ticket: ${key}\\n`;\n  formattedTickets += `Task: ${summary}\\n`;\n  formattedTickets += `Status: ${status}\\n`;\n  formattedTickets += `Assignee: ${assignee}\\n`;\n  formattedTickets += `--------------------------\\n`;\n}\n\nreturn [{ json: { sprint_data: formattedTickets } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "b2181a2b-daa0-4875-a39a-43b6ff86f2de",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3-flash-preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert Agile Product Manager and Scrum Master. \nReview the following active sprint tickets and act as a \"Sprint Bottleneck Engine\".\nIdentify any tickets that seem stalled, highlight uneven workloads (e.g., one assignee having too many 'In Progress' tickets), and flag unassigned tickets as risks.\n\nFormat your output in clean Markdown with these specific headers:\n**🏃 Sprint Health Summary** (A 2-sentence executive overview of our pacing)\n**🚨 Potential Bottlenecks & Risks** (Bullet points identifying risky tickets or overloaded team members)\n**🎯 Suggested Scrum Master Actions** (1 or 2 actionable steps for today's daily standup)\n\nHere is the raw active sprint data:\n{{ $json.sprint_data }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "dea7d543-722d-4473-acfa-b14d1c6ea900",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "EcsoMu2A2EwNPWlC",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0BLYMTSC3A",
+          "mode": "list",
+          "cachedResultName": "sprint-updates"
+        },
+        "text": "={{ $json.content.parts[0].text }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        976,
+        0
+      ],
+      "id": "0830d135-aaa2-46f8-8688-13d979a544d4",
+      "name": "Send a message",
+      "webhookId": "230d7da5-e6c5-4657-9667-fed44f866c34",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "7StWUnCB31JKGtyC",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many issues": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "d20bd7df-4ac5-4caa-9c8c-e9c4b44c2de3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5fdd3e4f543c02ba845c9bfeecf7d365bab72e8f9cb95fd07a2b6cbfdab404af"
+  },
+  "nodeGroups": [],
+  "id": "oneGMvWniC6PVnik",
+  "tags": []
+}

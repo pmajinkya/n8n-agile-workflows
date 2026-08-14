@@ -1,0 +1,274 @@
+{
+  "name": "AI Backlog Refinement Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d459cdcc-cdb1-431b-893b-f6708832cf2b",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": true,
+        "options": {
+          "jql": "project = \"CreazY\" AND status = \"TO DO\" ORDER BY priority DESC"
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "63093a88-a540-4493-9e3d-1a9fbb7bb060",
+      "name": "Get many issues",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "7K0WS5lW6yv343rP",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "21852082-f1ee-4472-861c-8b0fd347eb46",
+              "name": "key",
+              "value": "={{ $json.key }}",
+              "type": "string"
+            },
+            {
+              "id": "3b5d87ba-a4f5-4191-91d3-e518290ecac5",
+              "name": "fields.summary",
+              "value": "={{ $json.fields.summary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        0
+      ],
+      "id": "62b21010-e0f8-427f-a07e-ee189999d2ab",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "output[0].content[0].text"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        928,
+        0
+      ],
+      "id": "a85303b8-5aa6-4b3e-8d62-b26963fdcf44",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=You are an Agile Sprint Planning Assistant.\n\nHere are the sprint backlog items (JSON):\n{{ JSON.stringify($json) }}\n\nTasks:\n1) For each backlog item, create upto 4 smaller user stories in the format:\n AS A <User>, I WANT TO <Action> SO THAT <Benefit>\n2) Estimate each user story with relative story points\n\nOUTPUT RULES (very important):\n- Return all the results into one single valid HTML table only. No explanation, no markdown, no preface.\n- Columns (exactly these, in this order):\nBacklog Item | User Story | Story Points\n- Do not repeat table headers multiple times. Keep one header row only."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        624,
+        0
+      ],
+      "id": "a52f469b-4915-412a-b14b-45f3969d4c17",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=You will receive one or more HTML tables. Merge them into ONE table with a single header row:\nBacklog Item | User Story | Story Points\n\nRules:\n- Keep exactly these three columns in this order.\n- Keep all rows from all input tables.\n- Remove duplicate header rows.\n- Return only the final <table>...</table> (no extra text).\n\nContent:\n{{ $json.text }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1136,
+        0
+      ],
+      "id": "5557c76b-17e3-4052-89a3-37fb02868950",
+      "name": "Message a model1",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "writer.ajinkya@gmail.com",
+        "subject": "Top Few User Story Estimates by AI",
+        "message": "=Hi Team,\n<br>\nThe AI Agent created by us has accomplished all the desired tasks. It has:\n<br>\n- Fetched the top few items from JIRA.\n<br>\n- Elaborated them into 4 user stories for each PBI.\n<br>\n- Performed estimation using the Story Point Technique.\n<br>\nBelow is the AI-generated output. Let us review the User Stories, add Acceptance Criteria, and revise the estimates in our Product Backlog Refinement meeting.\n<br>\n{{ $json.output[0].content[0].text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1488,
+        0
+      ],
+      "id": "6647d686-5558-4111-ac3c-349354e43853",
+      "name": "Send a message",
+      "webhookId": "cfa0f35d-bc46-4cc6-9a07-1c06777944ed",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Wf16UdJ7DR5XF4uw",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many issues": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Message a model1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "4431947e-a506-45e7-9832-ad540eab9f68",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5fdd3e4f543c02ba845c9bfeecf7d365bab72e8f9cb95fd07a2b6cbfdab404af"
+  },
+  "nodeGroups": [],
+  "id": "CaUMY77c49s17MDD",
+  "tags": []
+}

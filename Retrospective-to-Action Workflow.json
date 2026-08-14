@@ -1,0 +1,177 @@
+{
+  "name": "Retrospective-to-Action Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "047bc369-ea97-4c98-ba3f-3028c7bfab7a",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "145WQEdOiLqH6L_bojaDQproofSyCygoR",
+          "mode": "list",
+          "cachedResultName": "Sprint_Timeline_Sample.pdf",
+          "cachedResultUrl": "https://drive.google.com/file/d/145WQEdOiLqH6L_bojaDQproofSyCygoR/view?usp=drivesdk"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "18647d50-a4b9-427e-a500-0835c4cebffe",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Y2FYqmO7KHfeuMmc",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "1e1708e1-965d-4cb3-9994-1268ae0003c6",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=You are an Agile Retrospective Analyst.\n\n{{ $json.text }}\n\nPlease output only valid HTML with these sections:\n<br>\n<h2>What Went Well</h2>\n<ul><li>...</li></ul>\n\n<h2>What Did Not Go Well</h2>\n<ul><li>...</li></ul>\n\n<h2>Suggested Actionable Improvements</h2>\n<ul><li>...</li></ul>\n\n<h2>Root Cause Analysis' Required Items</h2>\n<ul><li>...</li></ul>\n\n<h2>Next Steps To Take</h2>\n<table border=\"1\"><tr><th>Action</th><th>Owner</th><th>Due Date</th><th>Measure</th></tr></table>"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        624,
+        0
+      ],
+      "id": "fb883a75-a15c-40f3-853e-f16cd94c5a15",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "writer.ajinkya@gmail.com",
+        "subject": "AI Generated Retrospective Analysis Report",
+        "message": "=Hello team,\n<br>\nBased on the observations from our recent Sprint Retrospective, our AI agent has crafted a brief summary. Let us review it and take the necessary steps to learn from it and improve.\n<br>\nSummary:\n<br>\n{{ $json.output[0].content[0].text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        976,
+        0
+      ],
+      "id": "4ea33b99-f02e-4d4d-aa09-f033a2e8a32f",
+      "name": "Send a message",
+      "webhookId": "b3a2a9f3-927b-44c5-b5e7-110bbd35d26c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Wf16UdJ7DR5XF4uw",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "23103f56-66fa-4e19-819e-608682c7c570",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5fdd3e4f543c02ba845c9bfeecf7d365bab72e8f9cb95fd07a2b6cbfdab404af"
+  },
+  "nodeGroups": [],
+  "id": "OwadPstlGN3J0lHc",
+  "tags": []
+}

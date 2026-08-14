@@ -1,0 +1,263 @@
+{
+  "name": "Multi-Stakeholder Release & Enablement Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                5
+              ],
+              "triggerAtHour": 16
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "777bf3c6-28ab-4320-9106-0f6ff6de2336",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": true,
+        "options": {
+          "jql": "project = \"CONA\" AND status = \"Done\""
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "9526c954-4349-4323-b8b0-bf498761d210",
+      "name": "Get many issues",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "7K0WS5lW6yv343rP",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let releasePayload = \"Here are the features and fixes completed in this release cycle:\\n\\n\";\n\nconst completedIssues = $input.all();\n\nif (completedIssues.length === 0) {\n  return [{ json: { release_payload: \"No tickets marked as 'Done' for this release window.\" } }];\n}\n\nfor (let item of completedIssues) {\n  let key = item.json.key || \"N/A\";\n  let summary = item.json.fields?.summary || \"No Summary\";\n  let description = item.json.fields?.description || \"No detailed description provided.\";\n  \n  releasePayload += `Issue Key: ${key}\\n`;\n  releasePayload += `Feature/Fix: ${summary}\\n`;\n  releasePayload += `Details: ${description}\\n`;\n  releasePayload += `--------------------------\\n`;\n}\n\nreturn [{ json: { release_payload: releasePayload } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "b3878719-1ab5-4846-bfc5-108918a0078b",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0BLEG52VS5",
+          "mode": "list",
+          "cachedResultName": "customer-updates"
+        },
+        "text": "={{ $json.content.parts[0].text }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        960,
+        0
+      ],
+      "id": "56067565-809e-4ced-9f6e-1bb3ef275833",
+      "name": "Dispatch Customer Update",
+      "webhookId": "4d419bbf-1930-4f27-b12f-241b479592b3",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "7StWUnCB31JKGtyC",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3-flash-preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert Product Marketing Manager. \nTransform the following raw technical release items into an engaging, customer-facing product update announcement.\n\nFocus on user value, ease of use, and practical benefits.\nFormat in clean Markdown with these exact headers:\n🎉 **What's New in This Release**\n💡 **Why You'll Love It**\n🚀 **How to Get Started**\n\nHere is the raw release payload:\n{{ $json.release_payload }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        608,
+        0
+      ],
+      "id": "abbb33b3-133c-438c-9f4d-8faa7fe8a934",
+      "name": "Customer Release Note Generator1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "EcsoMu2A2EwNPWlC",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3-flash-preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a Product Manager briefing internal GTM teams (Sales, Account Managers, Customer Support).\nAnalyze the following release data and create an internal 'Enablement & Battle-Card Brief'.\n\nFormat in clean Markdown with these exact headers:\n🎯 **Value Proposition & Pitch** (How Sales can pitch these updates to prospects/clients)\n🙋‍♂️ **Expected Customer FAQs & Support Handling** (Potential edge-case questions and how Support should answer)\n⚠️ **Target Customer Segment** (Which accounts benefit most from this update)\n\nHere is the raw release payload:\n{{ $json.release_payload }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        608,
+        208
+      ],
+      "id": "7aca9813-5987-46f0-9736-4c3e1bd413e1",
+      "name": "Internal Sales & Support Brief Generator",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "EcsoMu2A2EwNPWlC",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0BLCJAU30A",
+          "mode": "list",
+          "cachedResultName": "sales-enablement"
+        },
+        "text": "={{ $json.content.parts[0].text }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        960,
+        208
+      ],
+      "id": "e887d5c8-e55b-42d0-8a50-14671a7a61ed",
+      "name": "Dispatch Sales Enablement Brief",
+      "webhookId": "36846efe-3378-4004-8408-0af5a2d397f7",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "7StWUnCB31JKGtyC",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many issues": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Customer Release Note Generator1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Internal Sales & Support Brief Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Release Note Generator1": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Customer Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Internal Sales & Support Brief Generator": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Sales Enablement Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "7b0467d0-6938-41fc-9df2-1e1a06800a86",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5fdd3e4f543c02ba845c9bfeecf7d365bab72e8f9cb95fd07a2b6cbfdab404af"
+  },
+  "nodeGroups": [],
+  "id": "fUaYkago87gqw5Qt",
+  "tags": []
+}
